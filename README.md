@@ -50,7 +50,7 @@ python -m unittest discover -s tests -v
 
 ## GitHub Pages
 
-En **Settings → Pages**, selecciona **Deploy from a branch**, rama **main** y carpeta **/docs**. Guarda la configuración. GitHub publica el sitio en [srjevs.github.io/calculadora_ratio_cafe/](https://srjevs.github.io/comffee_cafe_calculadora/) cuando termina el despliegue. Los cambios posteriores en `main` se publican automáticamente.
+En **Settings → Pages**, selecciona **Deploy from a branch**, rama **main** y carpeta **/docs**. Guarda la configuración. GitHub publica el sitio en [srjevs.github.io/comffee_cafe_calculadora/](https://srjevs.github.io/comffee_cafe_calculadora/) cuando termina el despliegue. Los cambios posteriores en `main` se publican automáticamente.
 
 Referencia del método: [entrevista y receta de Tetsu Kasuya](https://jp.kurasu.kyoto/en/blogs/kurasu-journal/2016-world-brewers-cup-champion-tetsu-kasuya).
 
