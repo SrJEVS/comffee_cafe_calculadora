@@ -1,3 +1,6 @@
+---
+layout: null
+---
 <!doctype html>
 <html lang="es">
 <head>
@@ -5,17 +8,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Calcula y prepara una receta de café filtrado con el método 4:6.">
     <title>Comffee · Café filtrado</title>
-    <link rel="icon" type="image/x-icon" href="./favicon.ico">
-    <!-- Cambia v cuando se publique una nueva versión de los recursos. -->
-    <link rel="stylesheet" href="./app.css?v=logo-1">
-    <script defer src="./app.js?v=0abfc94"></script>
-    <script defer src="./recetas.js?v=0abfc94"></script>
+    <link rel="icon" type="image/svg+xml" href="./comffee-mark.svg?v={{ site.github.build_revision }}">
+    <link rel="stylesheet" href="./app.css?v={{ site.github.build_revision }}">
+    <script defer src="./app.js?v={{ site.github.build_revision }}"></script>
+    <script defer src="./recetas.js?v={{ site.github.build_revision }}"></script>
 </head>
 <body>
     <main class="shell">
         <header class="page-heading">
             <div>
-                <h1><img class="brand-logo" src="./comffee-logo.png" alt="Comffee" width="288" height="288"></h1>
+                <h1 class="brand-lockup">
+                    <svg class="brand-logo" viewBox="365 255 550 550" aria-hidden="true" focusable="false">
+                        <use href="./comffee-mark.svg?v={{ site.github.build_revision }}#cup"></use>
+                    </svg>
+                    <span>Comffee</span>
+                </h1>
                 <p>Tu rincón para preparar café a tu ritmo.</p>
             </div>
             <div class="theme-control">

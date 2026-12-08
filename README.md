@@ -53,3 +53,5 @@ python -m unittest discover -s tests -v
 En **Settings → Pages**, selecciona **Deploy from a branch**, rama **main** y carpeta **/docs**. Guarda la configuración. GitHub publica el sitio en [srjevs.github.io/calculadora_ratio_cafe](https://srjevs.github.io/calculadora_ratio_cafe/) cuando termina el despliegue. Los cambios posteriores en `main` se publican automáticamente.
 
 Referencia del método: [entrevista y receta de Tetsu Kasuya](https://jp.kurasu.kyoto/en/blogs/kurasu-journal/2016-world-brewers-cup-champion-tetsu-kasuya).
+
+Jekyll usa la revisión del despliegue para versionar el CSS, JavaScript y el icono. En local, `python app.py` genera la versión a partir del contenido de esos archivos. Las URL de los recursos se actualizan automáticamente sin editar `docs/index.html`.
