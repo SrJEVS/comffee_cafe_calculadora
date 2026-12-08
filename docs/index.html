@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Calcula y prepara una receta de café filtrado con el método 4:6.">
-    <title>Pausa · Café filtrado</title>
+    <title>Comffee · Café filtrado</title>
     <link rel="stylesheet" href="./app.css">
     <script defer src="./app.js"></script>
     <script defer src="./recetas.js"></script>
@@ -12,21 +12,33 @@
 <body>
     <main class="shell">
         <header class="page-heading">
-            <h1>Pausa</h1>
-            <p>Una guía tranquila para cada vertido.</p>
+            <div>
+                <h1>Comffee</h1>
+                <p>Tu rincón para preparar café a tu ritmo.</p>
+            </div>
+            <div class="theme-control">
+                <span id="theme-label">Apariencia</span>
+                <button type="button" class="theme-toggle" role="switch" aria-checked="false"
+                        aria-labelledby="theme-label theme-mode" data-theme-toggle>
+                    <span class="sr-only" id="theme-mode">oscura</span>
+                    <span aria-hidden="true" class="theme-moon">☾</span>
+                    <span aria-hidden="true" class="theme-sun">☀</span>
+                </button>
+            </div>
         </header>
         <div data-stage=config class="workbench">
             <form data-receta-form novalidate class="controls">
-                <h2 id=config-title tabindex=-1>Prepara tu pausa.</h2>
+                <h2 id=config-title tabindex=-1>Prepara tu café.</h2>
                 <div>
-                    <fieldset class="method-group">
-                                    <legend>Método</legend>
-                                    <div class="segments">
-                                        <label><input type="radio" name="metodo" value="v60" checked><span>V60</span></label>
-                                        <label><input type="radio" name="metodo" value="chemex"><span>Chemex</span></label>
-                                        <label><input type="radio" name="metodo" value="otro"><span>Otro</span></label>
-                                    </div>
-                                </fieldset>
+                    <div class="field method-field">
+                        <label for="metodo">Método de filtrado</label>
+                        <div class="select-frame">
+                            <select id="metodo" name="metodo" aria-describedby="method-note">
+                                <option value="v60">Hario V60</option>
+                            </select>
+                        </div>
+                        <p class="field-hint" id="method-note" hidden></p>
+                    </div>
                                 <div class="field-grid">
                                     <div class="field">
                                         <label for="cafe">Cantidad de café</label>
@@ -52,6 +64,12 @@
                                     </div>
                                 </div>
                                 <p class="field-hint" id="ratio-help">1:16 significa usar 16 partes de agua por cada parte de café.</p>
+                                <div class="grind-card" aria-labelledby="grind-title">
+                                    <p id="grind-title" class="eyebrow">Molienda sugerida</p>
+                                    <p class="grind-value" data-grind-value role="status"></p>
+                                    <p class="grind-detail" data-grind-clicks></p>
+                                    <p class="grind-detail">Usa la molienda como punto de partida y ajusta según el sabor y el drenaje.</p>
+                                </div>
                                 <details class="profile-options"><summary>Balance y cuerpo</summary>
                                 <fieldset class="variant-group">
                                     <legend>Balance de sabor · primeros dos vertidos</legend>
@@ -128,9 +146,13 @@
                                 </fieldset>
                                 </details>
                                 <div class="water-preview"><span>Necesitarás</span><strong><span data-preview>—</span> g de agua</strong></div>
-                                <div class="settings-extras">
-                                    <label>Apariencia <select data-theme-choice><option value="system">Sistema</option><option value="light">Clara</option><option value="dark">Oscura</option></select></label>
-                                    <label data-saved-wrap hidden>Recetas guardadas <select data-saved><option value="">Selecciona una receta</option></select></label>
+                                <div class="field saved-field" data-saved-wrap hidden>
+                                    <label for="saved-recipe">Recetas guardadas</label>
+                                    <div class="select-frame">
+                                        <select id="saved-recipe" data-saved>
+                                            <option value="">Selecciona una receta</option>
+                                        </select>
+                                    </div>
                                 </div>
                 </div>
                 <div class="form-actions">
@@ -186,6 +208,12 @@
                     <button type="button" class="back-link" onclick="recetaUI.verPasos()">← Receta</button>
                     <span data-brew-meta></span>
                 </div>
+                <div class="brew-ready" data-brew-ready hidden>
+                    <h2 id="brew-ready-title" tabindex="-1">Alista tu balanza</h2>
+                    <p>Empieza a verter cuando el reloj marque 0:00.</p>
+                    <p class="brew-ready-number" data-brew-countdown aria-hidden="true">3</p>
+                    <button type="button" class="back-link" onclick="recetaUI.verPasos()">Cancelar inicio</button>
+                </div>
                 <div class="brew-center">
                     <p class="eyebrow" data-brew-progress></p>
                     <h2 id="brew-title" tabindex="-1">Vierte hasta <strong data-brew-target></strong></h2>
@@ -194,7 +222,11 @@
                         <p class="brew-clock" data-brew-clock>0:00</p>
                         <span>Tiempo transcurrido</span>
                     </div>
-                    <p data-brew-next></p>
+                    <div class="brew-next-card" data-brew-next-card>
+                        <strong data-brew-cue></strong>
+                        <p data-brew-next></p>
+                        <p class="brew-drain-note" data-brew-drain hidden></p>
+                    </div>
                     <div class="brew-links">
                         <button type="button" class="back-link" onclick="recetaUI.verPasos()">Ver todos los pasos</button>
                         <button type="button" class="back-link" data-brew-advance onclick="recetaUI.avanzar()">Siguiente paso</button>
@@ -217,8 +249,8 @@
                     <dl data-finish-details></dl>
                     <div class="finish-actions">
                         <button type="button" class="action action-primary" onclick="recetaUI.guardar()">Guardar receta</button>
-                        <button type="button" class="action action-outline" onclick="recetaUI.iniciar()">Repetir preparación</button>
-                        <button type="button" class="back-link" onclick="recetaUI.configurar()">Ajustar receta</button>
+                        <button type="button" class="action finish-secondary" onclick="recetaUI.iniciar()">Repetir preparación</button>
+                        <button type="button" class="action finish-secondary" onclick="recetaUI.configurar()">Ajustar receta</button>
                     </div>
                     <p role="status" data-save-status></p>
                 </div>

@@ -1,4 +1,4 @@
-"""Sirve la edición web de Pausa en local con la biblioteca estándar."""
+"""Sirve la edición web de Comffee en local con la biblioteca estándar."""
 
 import os
 from functools import partial
@@ -12,7 +12,7 @@ if __name__ == "__main__":
     directorio = Path(__file__).resolve().parent / "docs"
     handler = partial(SimpleHTTPRequestHandler, directory=str(directorio))
     with ThreadingHTTPServer((host, port), handler) as servidor:
-        print(f"Pausa: http://{host}:{port}", flush=True)
+        print(f"Comffee: http://{host}:{port}", flush=True)
         try:
             servidor.serve_forever()
         except KeyboardInterrupt:

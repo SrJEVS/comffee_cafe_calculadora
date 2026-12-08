@@ -1,4 +1,4 @@
-# Pausa · Café filtrado
+# Comffee · Café filtrado
 
 Aplicación web para calcular vertidos de café filtrado y acompañar la preparación con un temporizador. La receta inicial es **20 g de café, 300 ml de agua, 1:15**. Puedes cambiar la dosis o la proporción; los volúmenes se escalan con el agua total.
 
@@ -22,9 +22,11 @@ Las variaciones de sabor describen la intención del método 4:6, no garantizan 
 
 ## Preparación guiada
 
-Elige V60, Chemex u Otro, ajusta los gramos y el ratio, y pulsa **Ver receta**. El método identifica tu receta. Los tiempos se basan en el mismo método 4:6 para las tres opciones. En la vista previa puedes ajustar el balance y el cuerpo, y alternar entre apariencia clara, oscura o del sistema.
+Elige tu dripper, ajusta los gramos y el ratio, y pulsa **Ver receta**. La guía 4:6 conserva el mismo programa para todos los métodos. Para Clever o Hario Switch, usa la válvula abierta. El interruptor de apariencia sigue el tema del sistema hasta que eliges uno y conserva tu elección en este navegador.
 
-Pulsa **Iniciar preparación** para ver la meta acumulada, la cantidad que debes añadir y el tiempo hasta el siguiente vertido. El anillo y el nivel del fondo representan el tiempo de la etapa. Puedes pausar, revisar los pasos o avanzar manualmente. Tras el último vertido, pulsa **Terminar** cuando haya drenado el café. El resumen permite repetir la preparación o guardar la receta con nombre en este navegador.
+La molienda sugerida amplía la escala visual entre 1:13 y 1:17. Como punto de partida, 1:13 es gruesa (≈ 1200 µm), 1:14 es media a gruesa (≈ 1100 µm), 1:15 y 1:16 son medias (≈ 1000 y 850 µm) y 1:17 es media a fina (≈ 700 µm). Los ratios intermedios se interpolan y los valores fuera de la escala conservan la sugerencia del extremo más cercano. Los clics orientativos del Comandante C40 estándar usan como referencia [el rango de filtrado del fabricante](https://comandantegrinder.com/pages/faq). Ajusta según el sabor y el drenaje.
+
+Pulsa **Iniciar preparación** para ver una cuenta regresiva de tres segundos antes de que empiece el reloj. El anillo, el nivel del fondo y la barra de la fila activa representan el mismo avance de la etapa. Puedes pausar, revisar los pasos o avanzar manualmente. El penúltimo paso avisa que viene el último vertido. El último muestra una estimación de drenaje de 30–50 segundos desde su inicio. Pulsa **Terminar** cuando haya drenado el café. El resumen permite repetir la preparación o guardar la receta con nombre en este navegador.
 
 Al cambiar café, ratio, balance o cuerpo, la receta se recalcula automáticamente tras 250 ms sin más cambios. La receta anterior queda visible mientras llega el resultado. Si el cálculo tarda más de 450 ms, aparece un indicador de carga sobre la tarjeta. Con movimiento reducido activado, las transiciones se omiten. Si un valor es inválido, permanece visible la última receta válida y las acciones de preparación y copia se desactivan hasta corregirlo.
 

@@ -3,7 +3,26 @@
     const nombres = { equilibrada: "Equilibrada", acidez: "Más acidez", dulzor: "Más dulzor" };
     const nombresCuerpo = { ligero: "Cuerpo ligero", medio: "", intenso: "Cuerpo intenso" };
     const finales = { ligero: 2, medio: 3, intenso: 4 };
-    const metodos = { v60: "V60", chemex: "Chemex", otro: "Otro" };
+    const metodos = {
+        v60: "Hario V60",
+        suiren: "Hario Suiren",
+        chemex: "Chemex",
+        "origami-conico": "Origami · filtro cónico",
+        "origami-plano": "Origami · filtro plano",
+        kalita: "Kalita · filtro trapezoidal",
+        "kalita-wave": "Kalita Wave",
+        melitta: "Melitta",
+        vandola: "Vandola",
+        april: "April Dripper",
+        "solo-dripper": "Solo Dripper",
+        ufo: "UFO Dripper",
+        graycano: "Graycano",
+        orea: "OREA",
+        "fellow-stagg": "Fellow Stagg",
+        clever: "Clever · válvula abierta",
+        switch: "Hario Switch · válvula abierta",
+        otro: "Otro método de goteo",
+    };
     const potencia = (n) => 10n ** BigInt(n);
 
     function mostrar(unidades, decimales) {
@@ -29,6 +48,18 @@
             error("Usa un valor entre 0,000000000001 y 1000000000000.");
         }
         return { coeficiente, escala };
+    }
+
+    function sugerirMolienda(ratio) {
+        // Distribuye la escala visual entre 1:13 y 1:17 para cubrir más ratios de filtrado.
+        const limite = Math.max(13, Math.min(17, Number(ratio.replace(",", "."))));
+        const micras = limite <= 15 ? 1200 - (limite - 13) * 100 : 1000 - (limite - 15) * 150;
+        const tamaño = Math.round(micras / 50) * 50;
+        const textura = tamaño >= 1150 ? "Gruesa" : tamaño >= 1050 ? "Media a gruesa"
+            : tamaño >= 800 ? "Media" : "Media a fina";
+        // El C40 publica 18–35 clics para filtrado. Esta es una guía de partida de Comffee.
+        const centroC40 = Math.round(30 - (limite - 13) * 2.5);
+        return { textura, micras: tamaño, c40: `${centroC40 - 2}–${centroC40 + 2}` };
     }
 
     function calcular({ revision, cafe, ratio, variante, cuerpo, metodo }) {
@@ -74,9 +105,11 @@
                 cafe: mostrar(dosis.coeficiente, dosis.escala), ratio: mostrar(proporcion.coeficiente, proporcion.escala),
                 total: mostrar(total, decimales), vertidos, acumulados, tiempos: partes.map((_, i) => i * 45),
             };
+            datos.molienda = sugerirMolienda(datos.ratio);
             datos.texto = [
-                `Pausa · ${datos.metodo} · ${perfil}`,
+                `Comffee · ${datos.metodo} · ${perfil}`,
                 `Café: ${datos.cafe} g | Proporción: 1:${datos.ratio} | Agua: ${datos.total} g`,
+                `Molienda sugerida: ${datos.molienda.textura.toLowerCase()} (≈ ${datos.molienda.micras} µm)`,
                 ...vertidos.map((parte, i) => {
                     const segundos = datos.tiempos[i];
                     const inicio = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
@@ -95,6 +128,7 @@
         return;
     }
     const form = document.querySelector("[data-receta-form]");
+    recetaUI.actualizarOpciones(form.elements.metodo, Object.entries(metodos).map(([valor, titulo]) => new Option(titulo, valor)));
     form.addEventListener("input", recetaUI.editar);
     form.addEventListener("click", recetaUI.ajustar);
     form.addEventListener("change", recetaUI.preferencias);

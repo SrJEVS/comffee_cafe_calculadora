@@ -1,4 +1,4 @@
-/* Estado de esta pestaña. La aritmética y el texto de la receta vienen de Python. */
+/* Estado de esta pestaña. El cálculo de la receta vive en recetas.js. */
 window.recetaUI = (() => {
     const buscar = (selector) => document.querySelector(selector);
     let revision = 0;
@@ -9,6 +9,7 @@ window.recetaUI = (() => {
     let textoReceta = "";
     let recetaActual = null;
     let reloj = null;
+    let cuentaHasta = null;
     let inicio = 0;
     let transcurrido = 0;
     let desfaseGuia = 0;
@@ -17,6 +18,9 @@ window.recetaUI = (() => {
     let sesionActiva = false;
     let ajustesReceta = {};
     let guardadas = [];
+    const temaDelSistema = window.matchMedia("(prefers-color-scheme: dark)");
+    const drenajeMinimo = 30;
+    const drenajeMaximo = 50;
     const movimientoReducido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hora = (segundos) => `${Math.floor(segundos / 60)}:${String(Math.floor(segundos % 60)).padStart(2, "0")}`;
 
@@ -34,33 +38,59 @@ window.recetaUI = (() => {
         mostrarPantalla("config", "config-title");
     }
 
-    function verPasos() { mostrarPantalla("review", "recipe-title"); }
+    function verPasos() {
+        if (cuentaHasta !== null) detenerPreparacion();
+        mostrarPantalla("review", "recipe-title");
+    }
+
+    function actualizarOpciones(selector, opciones) {
+        if (CSS.supports("appearance", "base-select") && CSS.supports("selector(::picker(select))")) {
+            const lista = document.createElement("div");
+            lista.className = "select-options";
+            lista.append(...opciones);
+            selector.replaceChildren(lista);
+        } else {
+            selector.replaceChildren(...opciones);
+        }
+    }
 
     function cargarGuardadas() {
         const lista = buscar("[data-saved]");
-        lista.options.length = 1;
-        guardadas.forEach((receta, i) => lista.add(new Option(receta.nombre, i)));
+        const opciones = [lista.options[0], ...guardadas.map((receta, i) => new Option(receta.nombre, i))];
+        actualizarOpciones(lista, opciones);
         buscar("[data-saved-wrap]").hidden = guardadas.length === 0;
     }
 
     function inicializar() {
         try {
             const tema = localStorage.getItem("pausa-tema") || "system";
-            buscar("[data-theme-choice]").value = tema;
-            document.documentElement.dataset.theme = tema;
+            if (tema === "light" || tema === "dark") document.documentElement.dataset.theme = tema;
             const datos = JSON.parse(localStorage.getItem("pausa-recetas") || "[]");
             if (Array.isArray(datos)) guardadas = datos;
         } catch { /* La sesión sigue disponible si el navegador bloquea el almacenamiento. */ }
+        actualizarInterruptor();
+        temaDelSistema.addEventListener("change", actualizarInterruptor);
+        buscar("[data-theme-toggle]").addEventListener("click", alternarTema);
         cargarGuardadas();
         buscar("[data-receta-form]").requestSubmit();
     }
 
+    function actualizarInterruptor() {
+        const tema = document.documentElement.dataset.theme;
+        const oscuro = tema === "dark" || (!tema && temaDelSistema.matches);
+        buscar("[data-theme-toggle]").setAttribute("aria-checked", String(oscuro));
+    }
+
+    function alternarTema() {
+        const oscuro = buscar("[data-theme-toggle]").getAttribute("aria-checked") === "true";
+        const tema = oscuro ? "light" : "dark";
+        document.documentElement.dataset.theme = tema;
+        actualizarInterruptor();
+        try { localStorage.setItem("pausa-tema", tema); } catch { /* Tema de esta sesión. */ }
+    }
+
     function preferencias(evento) {
-        if (evento.target.matches("[data-theme-choice]")) {
-            const tema = evento.target.value;
-            document.documentElement.dataset.theme = tema;
-            try { localStorage.setItem("pausa-tema", tema); } catch { /* Tema de esta sesión. */ }
-        }
+        if (evento.target.matches("[name=metodo]")) programarRecalculo();
         if (!evento.target.matches("[data-saved]") || evento.target.value === "") return;
         const { ajustes } = guardadas[Number(evento.target.value)];
         const form = buscar("[data-receta-form]");
@@ -152,8 +182,11 @@ window.recetaUI = (() => {
     function detenerPreparacion() {
         clearInterval(reloj);
         reloj = null;
+        cuentaHasta = null;
         sesionActiva = false;
-        delete buscar("[data-stage]").dataset.session;
+        const espacio = buscar("[data-stage]");
+        delete espacio.dataset.session;
+        espacio.style.removeProperty("--stage-progress");
         transcurrido = 0;
         desfaseGuia = 0;
         pausado = false;
@@ -192,6 +225,10 @@ window.recetaUI = (() => {
 
     function editar(evento) {
         if (!evento.target.matches("input")) return;
+        programarRecalculo();
+    }
+
+    function programarRecalculo() {
         revision += 1;
         clearTimeout(recalculo);
         esperando(false);
@@ -233,6 +270,10 @@ window.recetaUI = (() => {
             const controles = campo === "variante" || campo === "cuerpo"
                 ? Array.from(entradas[campo]) : [entradas[campo]];
             aviso.textContent = mensaje;
+            if (campo === "ratio") {
+                buscar("[data-grind-value]").textContent = "Ingresa un ratio válido.";
+                buscar("[data-grind-clicks]").textContent = "";
+            }
             aviso.hidden = false;
             controles.forEach((control) => control.setAttribute("aria-invalid", "true"));
             buscar("[data-form-message]").textContent = buscar("[data-resultado]").hidden
@@ -278,6 +319,13 @@ window.recetaUI = (() => {
         while (cuerpo.children.length > datos.vertidos.length) cuerpo.lastElementChild.remove();
         recetaActual = datos;
         textoReceta = datos.texto;
+        const { textura, micras, c40 } = datos.molienda;
+        buscar("[data-grind-value]").textContent = `${textura} · ≈ ${micras} µm`;
+        buscar("[data-grind-clicks]").textContent = `Comandante C40 estándar: ${c40} clics desde cero, como referencia.`;
+        const notaMetodo = buscar("#method-note");
+        notaMetodo.hidden = !["clever", "switch"].includes(ajustesReceta.metodo);
+        notaMetodo.textContent = notaMetodo.hidden
+            ? "" : "Mantén la válvula abierta durante la preparación para usarlo por goteo.";
         buscar("[data-preview]").textContent = datos.total;
         buscar("[data-empty]").hidden = true;
         const resultado = buscar("[data-resultado]");
@@ -294,14 +342,15 @@ window.recetaUI = (() => {
         const segundos = reales + desfaseGuia;
         const tiempos = recetaActual.tiempos;
         const indice = tiempos.reduce((actual, tiempo, i) => segundos >= tiempo ? i : actual, -1);
-        const termino = segundos >= tiempos[tiempos.length - 1] + 30;
+        const ultimo = tiempos.length - 1;
         buscar("[data-brew-clock]").textContent = hora(reales);
         if (indice !== pasoAnterior) {
             pasoAnterior = indice;
             buscar("[data-brew-target]").textContent = recetaActual.acumulados[indice] + " g";
             buscar("[data-brew-instruction]").textContent = `Añade ${recetaActual.vertidos[indice]} g en este vertido`;
             buscar("[data-brew-announcement]").textContent =
-                `Vertido ${indice + 1}: añade ${recetaActual.vertidos[indice]} g hasta ${recetaActual.acumulados[indice]} g.`;
+                `Vertido ${indice + 1}: añade ${recetaActual.vertidos[indice]} g hasta ${recetaActual.acumulados[indice]} g.`
+                + (indice === ultimo - 1 ? " El siguiente es el último vertido." : "");
             const centro = buscar(".brew-center");
             centro.classList.remove("pour-change");
             void centro.offsetWidth;
@@ -312,20 +361,51 @@ window.recetaUI = (() => {
             });
         }
         buscar("[data-brew-progress]").textContent =
-            `Vertido ${indice + 1} de ${tiempos.length}${pausado ? " · En pausa" : ""}`;
+            `${indice === ultimo ? "Último vertido" : `Vertido ${indice + 1} de ${tiempos.length}`}${pausado ? " · En pausa" : ""}`;
         const proximo = indice + 1;
-        buscar("[data-brew-advance]").hidden = proximo >= tiempos.length;
-        const intervalo = (tiempos[proximo] ?? tiempos[indice] + 30) - tiempos[indice];
-        buscar("[data-brew]").style.setProperty("--stage-progress", Math.min(1, (segundos - tiempos[indice]) / intervalo));
-        buscar("[data-brew-next]").textContent = proximo < tiempos.length
-            ? `Siguiente vertido en ${hora(Math.ceil(tiempos[proximo] - segundos))} · meta ${recetaActual.acumulados[proximo]} g`
-            : termino ? "Puedes terminar cuando tu café esté listo." : "Finaliza cuando termine de drenar.";
+        buscar("[data-brew-advance]").hidden = indice === ultimo;
+        const intervalo = indice === ultimo ? drenajeMaximo : tiempos[proximo] - tiempos[indice];
+        const progreso = Math.min(1, (segundos - tiempos[indice]) / intervalo);
+        buscar("[data-stage]").style.setProperty("--stage-progress", progreso);
+        const aviso = indice >= ultimo - 1;
+        buscar("[data-brew-next-card]").classList.toggle("is-last", aviso);
+        buscar("[data-brew-cue]").textContent = indice === ultimo - 1 ? "El siguiente es el último vertido"
+            : indice === ultimo ? "Drenaje final" : "";
+        buscar("[data-brew-next]").textContent = indice < ultimo
+            ? `${aviso ? "Empieza" : "Siguiente vertido"} en ${hora(Math.ceil(tiempos[proximo] - segundos))} · meta ${recetaActual.acumulados[proximo]} g`
+            : "Pulsa Terminar cuando haya drenado el café.";
+        const drenaje = buscar("[data-brew-drain]");
+        drenaje.hidden = indice !== ultimo;
+        drenaje.textContent = indice === ultimo
+            ? `Drenaje estimado: ${drenajeMinimo}–${drenajeMaximo} s desde el inicio de este vertido.` : "";
+    }
+
+    function vistaDeCuenta(activa) {
+        buscar("[data-brew-ready]").hidden = !activa;
+        buscar(".brew-center").hidden = activa;
+        buscar(".brew-controls").hidden = activa;
+        buscar("[data-brew]").setAttribute("aria-labelledby", activa ? "brew-ready-title" : "brew-title");
+    }
+
+    function actualizarCuenta() {
+        const ahora = performance.now();
+        if (ahora < cuentaHasta) {
+            const numero = String(Math.ceil((cuentaHasta - ahora) / 1000));
+            const marcador = buscar("[data-brew-countdown]");
+            if (marcador.textContent !== numero) marcador.textContent = numero;
+            return;
+        }
+        inicio = cuentaHasta;
+        cuentaHasta = null;
+        vistaDeCuenta(false);
+        actualizarPreparacion();
+        document.getElementById("brew-title").focus();
     }
 
     function iniciar() {
         if (!recetaActual || buscar("[data-start]").disabled) return;
         if (sesionActiva) {
-            mostrarPantalla("brew", "brew-title");
+            mostrarPantalla("brew", cuentaHasta === null ? "brew-title" : "brew-ready-title");
             return;
         }
         sesionActiva = true;
@@ -335,17 +415,22 @@ window.recetaUI = (() => {
         desfaseGuia = 0;
         pausado = false;
         pasoAnterior = -1;
-        inicio = performance.now();
+        cuentaHasta = performance.now() + 3000;
         buscar("[data-brew-meta]").textContent = `${recetaActual.metodo} · 1:${recetaActual.ratio}`;
         buscar("[data-brew-pause]").textContent = "Pausar";
         buscar("[data-start-label]").textContent = "Volver a la preparación";
-        mostrarPantalla("brew", "brew-title");
-        actualizarPreparacion();
-        reloj = setInterval(actualizarPreparacion, 100);
+        vistaDeCuenta(true);
+        buscar("[data-brew-countdown]").textContent = "3";
+        buscar("[data-brew-announcement]").textContent = "La preparación comienza en tres segundos.";
+        mostrarPantalla("brew", "brew-ready-title");
+        reloj = setInterval(() => {
+            if (cuentaHasta === null) actualizarPreparacion();
+            else actualizarCuenta();
+        }, 50);
     }
 
     function pausar() {
-        if (!recetaActual || (!reloj && !pausado)) return;
+        if (cuentaHasta !== null || !recetaActual || (!reloj && !pausado)) return;
         if (pausado) {
             pausado = false;
             inicio = performance.now();
@@ -369,7 +454,7 @@ window.recetaUI = (() => {
     }
 
     function avanzar() {
-        if (!sesionActiva || !window.confirm("¿Quieres pasar al siguiente vertido?")) return;
+        if (!sesionActiva || cuentaHasta !== null || !window.confirm("¿Quieres pasar al siguiente vertido?")) return;
         const reales = tiempoReal();
         const siguiente = recetaActual.tiempos.find((tiempo) => tiempo > reales + desfaseGuia);
         if (siguiente === undefined) return;
@@ -379,6 +464,10 @@ window.recetaUI = (() => {
 
     function terminar() {
         if (!sesionActiva) return;
+        if (cuentaHasta !== null) {
+            verPasos();
+            return;
+        }
         const duracion = tiempoReal();
         const anticipado = duracion + desfaseGuia < recetaActual.tiempos.at(-1);
         if (anticipado && !window.confirm("Aún quedan vertidos. ¿Quieres terminar la sesión?")) return;
@@ -452,6 +541,6 @@ window.recetaUI = (() => {
     }
 
     return { editar, enviar, recibir, restaurar, copiar, iniciar, pausar, avanzar, terminar, guardar,
-        configurar, verPasos, ajustar, preferencias, inicializar };
+        configurar, verPasos, ajustar, preferencias, inicializar, actualizarOpciones };
 })();
 
