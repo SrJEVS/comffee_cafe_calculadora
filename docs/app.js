@@ -1,0 +1,457 @@
+/* Estado de esta pestaña. La aritmética y el texto de la receta vienen de Python. */
+window.recetaUI = (() => {
+    const buscar = (selector) => document.querySelector(selector);
+    let revision = 0;
+    let temporizador;
+    let recalculo;
+    let demoraCarga;
+    let enfocarResultado = false;
+    let textoReceta = "";
+    let recetaActual = null;
+    let reloj = null;
+    let inicio = 0;
+    let transcurrido = 0;
+    let desfaseGuia = 0;
+    let pausado = false;
+    let pasoAnterior = -1;
+    let sesionActiva = false;
+    let ajustesReceta = {};
+    let guardadas = [];
+    const movimientoReducido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hora = (segundos) => `${Math.floor(segundos / 60)}:${String(Math.floor(segundos % 60)).padStart(2, "0")}`;
+
+    function mostrarPantalla(pantalla, titulo) {
+        const espacio = buscar("[data-stage]");
+        espacio.dataset.stage = pantalla;
+        buscar("[data-brew]").hidden = pantalla !== "brew";
+        buscar("[data-finish]").hidden = pantalla !== "finish";
+        document.getElementById(titulo).focus();
+    }
+
+    function configurar() {
+        if (sesionActiva && !window.confirm("¿Salir de la preparación actual?")) return;
+        detenerPreparacion();
+        mostrarPantalla("config", "config-title");
+    }
+
+    function verPasos() { mostrarPantalla("review", "recipe-title"); }
+
+    function cargarGuardadas() {
+        const lista = buscar("[data-saved]");
+        lista.options.length = 1;
+        guardadas.forEach((receta, i) => lista.add(new Option(receta.nombre, i)));
+        buscar("[data-saved-wrap]").hidden = guardadas.length === 0;
+    }
+
+    function inicializar() {
+        try {
+            const tema = localStorage.getItem("pausa-tema") || "system";
+            buscar("[data-theme-choice]").value = tema;
+            document.documentElement.dataset.theme = tema;
+            const datos = JSON.parse(localStorage.getItem("pausa-recetas") || "[]");
+            if (Array.isArray(datos)) guardadas = datos;
+        } catch { /* La sesión sigue disponible si el navegador bloquea el almacenamiento. */ }
+        cargarGuardadas();
+        buscar("[data-receta-form]").requestSubmit();
+    }
+
+    function preferencias(evento) {
+        if (evento.target.matches("[data-theme-choice]")) {
+            const tema = evento.target.value;
+            document.documentElement.dataset.theme = tema;
+            try { localStorage.setItem("pausa-tema", tema); } catch { /* Tema de esta sesión. */ }
+        }
+        if (!evento.target.matches("[data-saved]") || evento.target.value === "") return;
+        const { ajustes } = guardadas[Number(evento.target.value)];
+        const form = buscar("[data-receta-form]");
+        for (const campo of ["cafe", "ratio", "metodo", "variante", "cuerpo"]) {
+            form.elements[campo].value = ajustes[campo];
+        }
+        form.requestSubmit();
+    }
+
+    function ajustar(evento) {
+        const boton = evento.target.closest("[data-step]");
+        if (!boton) return;
+        const [campo, paso] = boton.dataset.step.split(":");
+        const entrada = document.getElementById(campo);
+        const base = Number(entrada.value.trim().replace(",", "."));
+        const siguiente = (Number.isFinite(base) && base > 0 ? base : Number(entrada.defaultValue)) + Number(paso);
+        if (siguiente <= 0) return;
+        entrada.value = String(Number(siguiente.toPrecision(12)));
+        entrada.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function mostrarValor(elemento, nuevo, animar = true) {
+        const anterior = elemento.dataset.valorActual ?? elemento.textContent;
+        if (animar && anterior === nuevo && !movimientoReducido()) return;
+        elemento.dataset.valorActual = nuevo;
+        if (!animar || movimientoReducido() || !anterior) {
+            elemento.textContent = nuevo;
+            return;
+        }
+
+        elemento.replaceChildren();
+        const contenido = document.createElement("span");
+        contenido.className = "rolling-value";
+        contenido.setAttribute("aria-hidden", "true");
+        let vueltas = 0;
+        if (anterior.length === nuevo.length) {
+            for (let indice = 0; indice < nuevo.length; indice += 1) {
+                const actual = nuevo[indice];
+                const previo = anterior[indice];
+                if (/^[0-9]$/.test(actual) && /^[0-9]$/.test(previo) && actual !== previo) {
+                    const ventana = document.createElement("span");
+                    ventana.className = "digit-window";
+                    const rueda = document.createElement("span");
+                    rueda.className = "digit-track";
+                    rueda.style.animationDelay = `${Math.min(vueltas, 5) * 45}ms`;
+                    vueltas += 1;
+                    for (const digito of [previo, actual]) {
+                        const linea = document.createElement("span");
+                        linea.textContent = digito;
+                        rueda.append(linea);
+                    }
+                    ventana.append(rueda);
+                    contenido.append(ventana);
+                } else {
+                    contenido.append(document.createTextNode(actual));
+                }
+            }
+        } else {
+            const ventana = document.createElement("span");
+            ventana.className = "digit-window digit-window-wide";
+            const rueda = document.createElement("span");
+            rueda.className = "digit-track";
+            for (const valor of [anterior, nuevo]) {
+                const linea = document.createElement("span");
+                linea.textContent = valor;
+                rueda.append(linea);
+            }
+            ventana.append(rueda);
+            contenido.append(ventana);
+            vueltas = 1;
+        }
+        if (!vueltas) {
+            elemento.textContent = nuevo;
+            return;
+        }
+        const lectura = document.createElement("span");
+        lectura.className = "sr-only";
+        lectura.textContent = nuevo;
+        contenido.addEventListener("animationend", (evento) => {
+            if (evento.animationName !== "digit-roll") return;
+            vueltas -= 1;
+            if (vueltas === 0 && contenido.parentNode === elemento) {
+                elemento.textContent = nuevo;
+            }
+        });
+        elemento.append(contenido, lectura);
+    }
+
+    function detenerPreparacion() {
+        clearInterval(reloj);
+        reloj = null;
+        sesionActiva = false;
+        delete buscar("[data-stage]").dataset.session;
+        transcurrido = 0;
+        desfaseGuia = 0;
+        pausado = false;
+        pasoAnterior = -1;
+        buscar("[data-brew]").hidden = true;
+        buscar("[data-start-label]").textContent = "Iniciar preparación";
+        buscar("[data-brew-announcement]").textContent = "";
+        buscar("[data-pour-rows] [aria-current]")?.removeAttribute("aria-current");
+    }
+
+    function bloquearAcciones(bloqueadas) {
+        buscar("[data-start]").disabled = bloqueadas;
+        buscar("[data-copy]").disabled = bloqueadas;
+    }
+
+    function quitarErrores() {
+        document.querySelectorAll(".field-error").forEach((mensaje) => {
+            mensaje.hidden = true;
+            mensaje.textContent = "";
+        });
+        buscar("[data-receta-form]").querySelectorAll("[aria-invalid]").forEach((campo) => {
+            campo.removeAttribute("aria-invalid");
+        });
+    }
+
+    function esperando(pendiente) {
+        const boton = buscar("[data-calcular]");
+        boton.setAttribute("aria-disabled", String(pendiente));
+        clearTimeout(demoraCarga);
+        buscar(".recipe").classList.remove("is-loading");
+        if (pendiente) {
+            demoraCarga = setTimeout(() => buscar(".recipe").classList.add("is-loading"), 450);
+        }
+        clearTimeout(temporizador);
+    }
+
+    function editar(evento) {
+        if (!evento.target.matches("input")) return;
+        revision += 1;
+        clearTimeout(recalculo);
+        esperando(false);
+        quitarErrores();
+        detenerPreparacion();
+        bloquearAcciones(true);
+        buscar("[data-copy-status]").textContent = "";
+        buscar("[data-form-message]").textContent = "";
+        recalculo = setTimeout(() => buscar("[data-receta-form]").requestSubmit(), 250);
+    }
+
+    function enviar(evento, emitir) {
+        evento.preventDefault();
+        if (buscar("[data-calcular]").getAttribute("aria-disabled") === "true") return;
+        clearTimeout(recalculo);
+        enfocarResultado = Boolean(evento.submitter);
+        revision += 1;
+        quitarErrores();
+        if (!buscar("[data-brew]").hidden) detenerPreparacion();
+        bloquearAcciones(true);
+        buscar("[data-form-message]").textContent = "";
+        esperando(true);
+        temporizador = setTimeout(() => {
+            revision += 1;
+            esperando(false);
+            buscar("[data-form-message]").textContent = "No se pudo obtener la receta. Intenta calcular de nuevo.";
+        }, 8000);
+        ajustesReceta = Object.fromEntries(new FormData(evento.currentTarget));
+        emitir({ ...ajustesReceta, revision });
+    }
+
+    function recibir(datos) {
+        if (datos.revision !== revision) return;
+        esperando(false);
+        if (datos.error) {
+            const { campo, mensaje } = datos.error;
+            const aviso = document.getElementById("error-" + campo);
+            const entradas = buscar("[data-receta-form]").elements;
+            const controles = campo === "variante" || campo === "cuerpo"
+                ? Array.from(entradas[campo]) : [entradas[campo]];
+            aviso.textContent = mensaje;
+            aviso.hidden = false;
+            controles.forEach((control) => control.setAttribute("aria-invalid", "true"));
+            buscar("[data-form-message]").textContent = buscar("[data-resultado]").hidden
+                ? mensaje : `${mensaje} Se muestra la última receta válida.`;
+            if (enfocarResultado) controles[0].focus();
+            return;
+        }
+        buscar("[data-form-message]").textContent = "";
+        const habiaResultado = !buscar("[data-resultado]").hidden;
+        for (const clave of ["total", "cafe", "ratio", "variante", "metodo"]) {
+            const valor = clave === "cafe" ? datos.cafe + " g"
+                : clave === "ratio" ? "1:" + datos.ratio : datos[clave];
+            const destino = buscar("[data-" + clave + "]");
+            if (clave === "variante" || clave === "metodo") {
+                if (destino.textContent !== valor && habiaResultado) {
+                    destino.classList.remove("label-refresh");
+                    void destino.offsetWidth;
+                    destino.classList.add("label-refresh");
+                }
+                destino.textContent = valor;
+            } else {
+                mostrarValor(destino, valor, habiaResultado);
+            }
+        }
+        const cuerpo = buscar("[data-pour-rows]");
+        datos.vertidos.forEach((cantidad, indice) => {
+            let fila = cuerpo.children[indice];
+            if (!fila) {
+                fila = document.createElement("tr");
+                const paso = document.createElement("th");
+                paso.scope = "row";
+                const titulo = document.createElement("span");
+                titulo.textContent = indice === 0 ? "01 · Bloom" : String(indice + 1).padStart(2, "0") + " · Vertido";
+                const cantidad = document.createElement("small");
+                paso.append(titulo, cantidad);
+                fila.append(paso, document.createElement("td"), document.createElement("td"));
+                cuerpo.append(fila);
+            }
+            mostrarValor(fila.children[0].lastElementChild, "Añade " + cantidad + " g", habiaResultado);
+            mostrarValor(fila.children[1], hora(datos.tiempos[indice]), habiaResultado);
+            mostrarValor(fila.children[2], datos.acumulados[indice] + " g", habiaResultado);
+        });
+        while (cuerpo.children.length > datos.vertidos.length) cuerpo.lastElementChild.remove();
+        recetaActual = datos;
+        textoReceta = datos.texto;
+        buscar("[data-preview]").textContent = datos.total;
+        buscar("[data-empty]").hidden = true;
+        const resultado = buscar("[data-resultado]");
+        resultado.hidden = false;
+        bloquearAcciones(false);
+        if (enfocarResultado) verPasos();
+        buscar("[data-recipe-status]").textContent =
+            "Receta " + datos.variante + " calculada. " + datos.total + " mililitros en " + datos.vertidos.length + " vertidos.";
+    }
+
+    function actualizarPreparacion() {
+        if (!recetaActual) return;
+        const reales = tiempoReal();
+        const segundos = reales + desfaseGuia;
+        const tiempos = recetaActual.tiempos;
+        const indice = tiempos.reduce((actual, tiempo, i) => segundos >= tiempo ? i : actual, -1);
+        const termino = segundos >= tiempos[tiempos.length - 1] + 30;
+        buscar("[data-brew-clock]").textContent = hora(reales);
+        if (indice !== pasoAnterior) {
+            pasoAnterior = indice;
+            buscar("[data-brew-target]").textContent = recetaActual.acumulados[indice] + " g";
+            buscar("[data-brew-instruction]").textContent = `Añade ${recetaActual.vertidos[indice]} g en este vertido`;
+            buscar("[data-brew-announcement]").textContent =
+                `Vertido ${indice + 1}: añade ${recetaActual.vertidos[indice]} g hasta ${recetaActual.acumulados[indice]} g.`;
+            const centro = buscar(".brew-center");
+            centro.classList.remove("pour-change");
+            void centro.offsetWidth;
+            centro.classList.add("pour-change");
+            [...buscar("[data-pour-rows]").rows].forEach((fila, i) => {
+                if (i === indice) fila.setAttribute("aria-current", "step");
+                else fila.removeAttribute("aria-current");
+            });
+        }
+        buscar("[data-brew-progress]").textContent =
+            `Vertido ${indice + 1} de ${tiempos.length}${pausado ? " · En pausa" : ""}`;
+        const proximo = indice + 1;
+        buscar("[data-brew-advance]").hidden = proximo >= tiempos.length;
+        const intervalo = (tiempos[proximo] ?? tiempos[indice] + 30) - tiempos[indice];
+        buscar("[data-brew]").style.setProperty("--stage-progress", Math.min(1, (segundos - tiempos[indice]) / intervalo));
+        buscar("[data-brew-next]").textContent = proximo < tiempos.length
+            ? `Siguiente vertido en ${hora(Math.ceil(tiempos[proximo] - segundos))} · meta ${recetaActual.acumulados[proximo]} g`
+            : termino ? "Puedes terminar cuando tu café esté listo." : "Finaliza cuando termine de drenar.";
+    }
+
+    function iniciar() {
+        if (!recetaActual || buscar("[data-start]").disabled) return;
+        if (sesionActiva) {
+            mostrarPantalla("brew", "brew-title");
+            return;
+        }
+        sesionActiva = true;
+        buscar("[data-stage]").dataset.session = "active";
+        clearInterval(reloj);
+        transcurrido = 0;
+        desfaseGuia = 0;
+        pausado = false;
+        pasoAnterior = -1;
+        inicio = performance.now();
+        buscar("[data-brew-meta]").textContent = `${recetaActual.metodo} · 1:${recetaActual.ratio}`;
+        buscar("[data-brew-pause]").textContent = "Pausar";
+        buscar("[data-start-label]").textContent = "Volver a la preparación";
+        mostrarPantalla("brew", "brew-title");
+        actualizarPreparacion();
+        reloj = setInterval(actualizarPreparacion, 100);
+    }
+
+    function pausar() {
+        if (!recetaActual || (!reloj && !pausado)) return;
+        if (pausado) {
+            pausado = false;
+            inicio = performance.now();
+            reloj = setInterval(actualizarPreparacion, 100);
+            buscar("[data-brew-pause]").textContent = "Pausar";
+            actualizarPreparacion();
+            buscar("[data-brew-announcement]").textContent = "Preparación reanudada.";
+        } else {
+            transcurrido += (performance.now() - inicio) / 1000;
+            clearInterval(reloj);
+            reloj = null;
+            pausado = true;
+            buscar("[data-brew-pause]").textContent = "Continuar";
+            actualizarPreparacion();
+            buscar("[data-brew-announcement]").textContent = "Preparación en pausa.";
+        }
+    }
+
+    function tiempoReal() {
+        return transcurrido + (reloj && !pausado ? (performance.now() - inicio) / 1000 : 0);
+    }
+
+    function avanzar() {
+        if (!sesionActiva || !window.confirm("¿Quieres pasar al siguiente vertido?")) return;
+        const reales = tiempoReal();
+        const siguiente = recetaActual.tiempos.find((tiempo) => tiempo > reales + desfaseGuia);
+        if (siguiente === undefined) return;
+        desfaseGuia = siguiente - reales;
+        actualizarPreparacion();
+    }
+
+    function terminar() {
+        if (!sesionActiva) return;
+        const duracion = tiempoReal();
+        const anticipado = duracion + desfaseGuia < recetaActual.tiempos.at(-1);
+        if (anticipado && !window.confirm("Aún quedan vertidos. ¿Quieres terminar la sesión?")) return;
+        const detalle = buscar("[data-finish-details]");
+        detalle.replaceChildren();
+        const datos = [
+            ["Método", recetaActual.metodo], ["Café", recetaActual.cafe + " g"],
+            ["Agua planificada", recetaActual.total + " g"], ["Ratio", "1:" + recetaActual.ratio],
+            ["Vertidos planificados", recetaActual.vertidos.length], ["Tiempo de sesión", hora(duracion)],
+        ];
+        for (const [nombre, valor] of datos) {
+            const fila = document.createElement("div");
+            const etiqueta = document.createElement("dt");
+            const contenido = document.createElement("dd");
+            etiqueta.textContent = nombre;
+            contenido.textContent = valor;
+            fila.append(etiqueta, contenido);
+            detalle.append(fila);
+        }
+        const ajustada = desfaseGuia > 0;
+        detenerPreparacion();
+        document.getElementById("finish-title").textContent = anticipado ? "Sesión terminada." : "Tu café está listo.";
+        buscar("[data-finish-note]").textContent = [
+            anticipado ? "Terminaste antes del último vertido programado." : "",
+            ajustada ? "Se ajustaron los tiempos durante la preparación." : "",
+        ].filter(Boolean).join(" ") || "Un momento para disfrutarlo.";
+        buscar("[data-save-status]").textContent = "";
+        mostrarPantalla("finish", "finish-title");
+    }
+
+    function guardar() {
+        const nombre = window.prompt("Nombre de la receta", `${recetaActual.metodo} · ${recetaActual.cafe} g · 1:${recetaActual.ratio}`)?.trim();
+        if (!nombre) return;
+        const nuevas = [...guardadas.filter((receta) => receta.nombre !== nombre), { nombre, ajustes: ajustesReceta }];
+        try {
+            localStorage.setItem("pausa-recetas", JSON.stringify(nuevas));
+            guardadas = nuevas;
+            cargarGuardadas();
+            buscar("[data-save-status]").textContent = "Receta guardada en este dispositivo.";
+        } catch {
+            buscar("[data-save-status]").textContent = "No se pudo guardar la receta en este dispositivo.";
+        }
+    }
+
+    function restaurar() {
+        revision += 1;
+        clearTimeout(recalculo);
+        esperando(false);
+        const formulario = buscar("[data-receta-form]");
+        formulario.reset();
+        quitarErrores();
+        detenerPreparacion();
+        bloquearAcciones(true);
+        formulario.elements.cafe.focus();
+        recalculo = setTimeout(() => formulario.requestSubmit(), 0);
+    }
+
+    async function copiar() {
+        if (!textoReceta || buscar("[data-copy]").disabled) return;
+        const solicitud = revision;
+        const estado = buscar("[data-copy-status]");
+        estado.textContent = "";
+        try {
+            await navigator.clipboard.writeText(textoReceta);
+            if (solicitud === revision) estado.textContent = "Receta copiada.";
+        } catch {
+            if (solicitud === revision) {
+                estado.textContent = "No se pudo copiar. Puedes seleccionar el texto de la receta y copiarlo manualmente.";
+            }
+        }
+    }
+
+    return { editar, enviar, recibir, restaurar, copiar, iniciar, pausar, avanzar, terminar, guardar,
+        configurar, verPasos, ajustar, preferencias, inicializar };
+})();
+

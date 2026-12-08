@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Calcula y prepara una receta de café filtrado con el método 4:6.">
+    <title>Pausa · Café filtrado</title>
+    <link rel="stylesheet" href="./app.css">
+    <script defer src="./app.js"></script>
+    <script defer src="./recetas.js"></script>
+</head>
+<body>
+    <main class="shell">
+        <header class="page-heading">
+            <h1>Pausa</h1>
+            <p>Una guía tranquila para cada vertido.</p>
+        </header>
+        <div data-stage=config class="workbench">
+            <form data-receta-form novalidate class="controls">
+                <h2 id=config-title tabindex=-1>Prepara tu pausa.</h2>
+                <div>
+                    <fieldset class="method-group">
+                                    <legend>Método</legend>
+                                    <div class="segments">
+                                        <label><input type="radio" name="metodo" value="v60" checked><span>V60</span></label>
+                                        <label><input type="radio" name="metodo" value="chemex"><span>Chemex</span></label>
+                                        <label><input type="radio" name="metodo" value="otro"><span>Otro</span></label>
+                                    </div>
+                                </fieldset>
+                                <div class="field-grid">
+                                    <div class="field">
+                                        <label for="cafe">Cantidad de café</label>
+                                        <div class="input-frame">
+                                            <input type="text" id="cafe" name="cafe" value="20" inputmode="decimal"
+                                                   autocomplete="off" maxlength="32" required aria-describedby="unit-cafe error-cafe">
+                                            <span class="field-unit" id="unit-cafe">g</span>
+                                            <button type="button" data-step="cafe:-1" aria-label="Quitar 1 g de café">−</button>
+                                            <button type="button" data-step="cafe:1" aria-label="Añadir 1 g de café">+</button>
+                                        </div>
+                                        <p class="field-error" id="error-cafe" hidden></p>
+                                    </div>
+                                    <div class="field">
+                                        <label for="ratio">Proporción</label>
+                                        <div class="input-frame">
+                                            <span class="ratio-prefix" aria-hidden="true">1:</span>
+                                            <input type="text" id="ratio" name="ratio" value="15" inputmode="decimal"
+                                                   autocomplete="off" maxlength="32" required aria-describedby="ratio-help error-ratio">
+                                            <button type="button" data-step="ratio:-1" aria-label="Reducir el ratio">−</button>
+                                            <button type="button" data-step="ratio:1" aria-label="Aumentar el ratio">+</button>
+                                        </div>
+                                        <p class="field-error" id="error-ratio" hidden></p>
+                                    </div>
+                                </div>
+                                <p class="field-hint" id="ratio-help">1:16 significa usar 16 partes de agua por cada parte de café.</p>
+                                <details class="profile-options"><summary>Balance y cuerpo</summary>
+                                <fieldset class="variant-group">
+                                    <legend>Balance de sabor · primeros dos vertidos</legend>
+                    
+                    <label class="variant-option">
+                        <input type="radio" name="variante" value="equilibrada"
+                               aria-labelledby="name-equilibrada" aria-describedby="description-equilibrada error-variante"
+                               checked>
+                        <span class="variant-copy">
+                            <span class="variant-name" id="name-equilibrada">Equilibrada</span>
+                            <span class="variant-description" id="description-equilibrada">Cinco vertidos iguales: 60 + 60 + 60 + 60 + 60 g con la receta base.</span>
+                        </span>
+                    </label>
+                    
+                    <label class="variant-option">
+                        <input type="radio" name="variante" value="acidez"
+                               aria-labelledby="name-acidez" aria-describedby="description-acidez error-variante"
+                               >
+                        <span class="variant-copy">
+                            <span class="variant-name" id="name-acidez">Más acidez</span>
+                            <span class="variant-description" id="description-acidez">Primer vertido más grande (70 + 50 g); mantiene el 40 % inicial.</span>
+                        </span>
+                    </label>
+                    
+                    <label class="variant-option">
+                        <input type="radio" name="variante" value="dulzor"
+                               aria-labelledby="name-dulzor" aria-describedby="description-dulzor error-variante"
+                               >
+                        <span class="variant-copy">
+                            <span class="variant-name" id="name-dulzor">Más dulzor</span>
+                            <span class="variant-description" id="description-dulzor">Segundo vertido más grande (50 + 70 g); mantiene el 40 % inicial.</span>
+                        </span>
+                    </label>
+                    
+                                    <p class="field-error" id="error-variante" hidden></p>
+                                </fieldset>
+                                <fieldset class="variant-group">
+                                    <legend>Cuerpo · vertidos del 60 % final</legend>
+                    
+                    <label class="variant-option">
+                        <input type="radio" name="cuerpo" value="ligero"
+                               aria-labelledby="name-cuerpo-ligero"
+                               aria-describedby="description-cuerpo-ligero error-cuerpo"
+                               >
+                        <span class="variant-copy">
+                            <span class="variant-name" id="name-cuerpo-ligero">Ligero</span>
+                            <span class="variant-description" id="description-cuerpo-ligero">Dos vertidos para el 60 % final.</span>
+                        </span>
+                    </label>
+                    
+                    <label class="variant-option">
+                        <input type="radio" name="cuerpo" value="medio"
+                               aria-labelledby="name-cuerpo-medio"
+                               aria-describedby="description-cuerpo-medio error-cuerpo"
+                               checked>
+                        <span class="variant-copy">
+                            <span class="variant-name" id="name-cuerpo-medio">Medio</span>
+                            <span class="variant-description" id="description-cuerpo-medio">Tres vertidos para el 60 % final.</span>
+                        </span>
+                    </label>
+                    
+                    <label class="variant-option">
+                        <input type="radio" name="cuerpo" value="intenso"
+                               aria-labelledby="name-cuerpo-intenso"
+                               aria-describedby="description-cuerpo-intenso error-cuerpo"
+                               >
+                        <span class="variant-copy">
+                            <span class="variant-name" id="name-cuerpo-intenso">Intenso</span>
+                            <span class="variant-description" id="description-cuerpo-intenso">Cuatro vertidos para el 60 % final.</span>
+                        </span>
+                    </label>
+                    
+                                    <p class="field-error" id="error-cuerpo" hidden></p>
+                                </fieldset>
+                                </details>
+                                <div class="water-preview"><span>Necesitarás</span><strong><span data-preview>—</span> g de agua</strong></div>
+                                <div class="settings-extras">
+                                    <label>Apariencia <select data-theme-choice><option value="system">Sistema</option><option value="light">Clara</option><option value="dark">Oscura</option></select></label>
+                                    <label data-saved-wrap hidden>Recetas guardadas <select data-saved><option value="">Selecciona una receta</option></select></label>
+                                </div>
+                </div>
+                <div class="form-actions">
+                    <button type=submit data-calcular class="action action-primary">Ver receta →</button>
+                    <button type=button class="action action-reset" onclick="window.recetaUI.restaurar()">Restaurar valores</button>
+                </div>
+                <p data-form-message role=status class="form-message"></p>
+            </form>
+            <section aria-labelledby=recipe-title class="recipe">
+                <header class="recipe-heading">
+                    <div><button type="button" class="back-link" onclick="recetaUI.configurar()">← Configuración</button></div>
+                    <h2 id=recipe-title tabindex=-1>Tu ruta de vertidos.</h2>
+                </header>
+                <div class="recipe-empty" data-empty>
+                    <div class="empty-mark" aria-hidden="true">ml</div>
+                    <h3 data-empty-title>Aquí verás tus vertidos</h3>
+                    <p>El plan se calcula con los datos de tu receta.</p>
+                </div>
+                <div data-resultado hidden>
+                    <div class="recipe-summary">
+                        <div class="total">
+                            <div class="total-value"><span data-total></span> <span>g</span></div>
+                            <span class="total-label">Agua total</span>
+                        </div>
+                        <dl class="recipe-meta">
+                            <div><dt>Café</dt><dd data-cafe></dd></div>
+                            <div><dt>Proporción</dt><dd data-ratio></dd></div>
+                            <div><dt>Método</dt><dd data-metodo></dd></div>
+                            <div><dt>Variante</dt><dd data-variante></dd></div>
+                        </dl>
+                    </div>
+                    <div>
+                        <table class="pour-table">
+                            <caption class="sr-only">Horario y cantidades de los vertidos</caption>
+                            <thead><tr><th scope="col">Paso</th><th scope="col">Inicio</th>
+                                <th scope="col">Meta</th></tr></thead>
+                            <tbody data-pour-rows></tbody>
+                        </table>
+                    </div>
+                    <p class="scale-note">Los primeros dos vertidos suman el 40 % del agua; los siguientes, el 60 %. La guía marca 45 segundos entre inicios. Espera a que drene si tu café lo necesita.</p>
+                    <div class="recipe-actions">
+                        <button type=button data-start class="action action-primary" onclick="window.recetaUI.iniciar()">
+                            <span data-start-label>Iniciar preparación</span>
+                        </button>
+                        <button type=button data-copy class="action action-copy" onclick="window.recetaUI.copiar()">Copiar receta</button>
+                        <p role=status data-copy-status class="copy-status"></p>
+                    </div>
+                </div>
+                <p role=status aria-atomic=true data-recipe-status class="sr-only"></p>
+            </section>
+            <section data-brew aria-labelledby=brew-title hidden class="brew-guide">
+                <div class="brew-top">
+                    <button type="button" class="back-link" onclick="recetaUI.verPasos()">← Receta</button>
+                    <span data-brew-meta></span>
+                </div>
+                <div class="brew-center">
+                    <p class="eyebrow" data-brew-progress></p>
+                    <h2 id="brew-title" tabindex="-1">Vierte hasta <strong data-brew-target></strong></h2>
+                    <p data-brew-instruction></p>
+                    <div class="clock-ring" data-clock-ring>
+                        <p class="brew-clock" data-brew-clock>0:00</p>
+                        <span>Tiempo transcurrido</span>
+                    </div>
+                    <p data-brew-next></p>
+                    <div class="brew-links">
+                        <button type="button" class="back-link" onclick="recetaUI.verPasos()">Ver todos los pasos</button>
+                        <button type="button" class="back-link" data-brew-advance onclick="recetaUI.avanzar()">Siguiente paso</button>
+                    </div>
+                </div>
+                <div class="brew-controls">
+                    <button type="button" class="action action-primary" data-brew-pause onclick="recetaUI.pausar()">Pausar</button>
+                    <button type="button" class="action action-outline" onclick="recetaUI.terminar()">Terminar</button>
+                </div>
+                <p class="sr-only" role="status" data-brew-announcement></p>
+            </section>
+            <section data-finish aria-labelledby=finish-title hidden class="finish">
+                <div class="finish-intro">
+                    <span class="finish-drop" aria-hidden="true"></span>
+                    <h2 id="finish-title" tabindex="-1">Tu café está listo.</h2>
+                    <p data-finish-note></p>
+                </div>
+                <div class="finish-card">
+                    <h3>Resumen de la preparación</h3>
+                    <dl data-finish-details></dl>
+                    <div class="finish-actions">
+                        <button type="button" class="action action-primary" onclick="recetaUI.guardar()">Guardar receta</button>
+                        <button type="button" class="action action-outline" onclick="recetaUI.iniciar()">Repetir preparación</button>
+                        <button type="button" class="back-link" onclick="recetaUI.configurar()">Ajustar receta</button>
+                    </div>
+                    <p role="status" data-save-status></p>
+                </div>
+            </section>
+        </div>
+        <footer class="footer">
+            <span>SrJEVS</span>
+            <a href="https://github.com/SrJEVS/calculadora_ratio_cafe">Código en GitHub</a>
+        </footer>
+    </main>
+</body>
+</html>
