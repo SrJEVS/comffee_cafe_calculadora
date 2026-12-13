@@ -97,6 +97,7 @@ window.recetaUI = (() => {
         for (const campo of ["cafe", "ratio", "metodo", "variante", "cuerpo"]) {
             form.elements[campo].value = ajustes[campo];
         }
+        form.elements.intervalo.value = ajustes.intervalo ?? "estandar";
         form.requestSubmit();
     }
 
@@ -267,7 +268,7 @@ window.recetaUI = (() => {
             const { campo, mensaje } = datos.error;
             const aviso = document.getElementById("error-" + campo);
             const entradas = buscar("[data-receta-form]").elements;
-            const controles = campo === "variante" || campo === "cuerpo"
+            const controles = ["variante", "cuerpo", "intervalo"].includes(campo)
                 ? Array.from(entradas[campo]) : [entradas[campo]];
             aviso.textContent = mensaje;
             if (campo === "ratio") {
@@ -317,6 +318,7 @@ window.recetaUI = (() => {
             mostrarValor(fila.children[2], datos.acumulados[indice] + " g", habiaResultado);
         });
         while (cuerpo.children.length > datos.vertidos.length) cuerpo.lastElementChild.remove();
+        buscar("[data-intervalo]").textContent = datos.notaIntervalo;
         recetaActual = datos;
         textoReceta = datos.texto;
         const { textura, micras, c40 } = datos.molienda;
@@ -333,7 +335,7 @@ window.recetaUI = (() => {
         bloquearAcciones(false);
         if (enfocarResultado) verPasos();
         buscar("[data-recipe-status]").textContent =
-            "Receta " + datos.variante + " calculada. " + datos.total + " mililitros en " + datos.vertidos.length + " vertidos.";
+            `Receta ${datos.variante} calculada. ${datos.total} mililitros en ${datos.vertidos.length} vertidos. ${datos.notaIntervalo}`;
     }
 
     function actualizarPreparacion() {

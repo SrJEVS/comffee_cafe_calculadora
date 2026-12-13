@@ -28,7 +28,9 @@ La molienda sugerida amplía la escala visual entre 1:13 y 1:17. Como punto de p
 
 Pulsa **Iniciar preparación** para ver una cuenta regresiva de tres segundos antes de que empiece el reloj. El anillo, el nivel del fondo y la barra de la fila activa representan el mismo avance de la etapa. Puedes pausar, revisar los pasos o avanzar manualmente. El penúltimo paso avisa que viene el último vertido. El último muestra una estimación de drenaje de 30–50 segundos desde su inicio. Pulsa **Terminar** cuando haya drenado el café. El resumen permite repetir la preparación o guardar la receta con nombre en este navegador.
 
-Al cambiar café, ratio, balance o cuerpo, la receta se recalcula automáticamente tras 250 ms sin más cambios. La receta anterior queda visible mientras llega el resultado. Si el cálculo tarda más de 450 ms, aparece un indicador de carga sobre la tarjeta. Con movimiento reducido activado, las transiciones se omiten. Si un valor es inválido, permanece visible la última receta válida y las acciones de preparación y copia se desactivan hasta corregirlo.
+En **Balance y cuerpo → Tiempo entre vertidos**, elige **Estándar** (45 s entre inicios), **Bloom largo** (45 s hasta el segundo vertido y luego 30 s) o **Bloom de 30 s** (30 s entre inicios). La selección se guarda con la receta. Las recetas guardadas antes de este ajuste usan Estándar.
+
+Al cambiar café, ratio, balance, cuerpo o tiempo entre vertidos, la receta se recalcula automáticamente tras 250 ms sin más cambios. La receta anterior queda visible mientras llega el resultado. Si el cálculo tarda más de 450 ms, aparece un indicador de carga sobre la tarjeta. Con movimiento reducido activado, las transiciones se omiten. Si un valor es inválido, permanece visible la última receta válida y las acciones de preparación y copia se desactivan hasta corregirlo.
 
 El tiempo es una referencia: si el agua no ha drenado lo suficiente, pausa y reanuda al verter. La preparación real no se mide automáticamente.
 
