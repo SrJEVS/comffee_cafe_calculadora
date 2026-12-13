@@ -3,6 +3,11 @@
     const nombres = { equilibrada: "Equilibrada", acidez: "Más acidez", dulzor: "Más dulzor" };
     const nombresCuerpo = { ligero: "Cuerpo ligero", medio: "", intenso: "Cuerpo intenso" };
     const finales = { ligero: 2, medio: 3, intenso: 4 };
+    const intervalos = {
+        estandar: [45, 45],
+        "bloom-largo": [45, 30],
+        "bloom-30": [30, 30],
+    };
     const metodos = {
         v60: "Hario V60",
         suiren: "Hario Suiren",
@@ -62,12 +67,14 @@
         return { textura, micras: tamaño, c40: `${centroC40 - 2}–${centroC40 + 2}` };
     }
 
-    function calcular({ revision, cafe, ratio, variante, cuerpo, metodo }) {
+    function calcular({ revision, cafe, ratio, variante, cuerpo, metodo, intervalo = "estandar" }) {
         try {
             const dosis = decimal(cafe, "cafe");
             const proporcion = decimal(ratio, "ratio");
             if (!Object.hasOwn(nombres, variante)) throw { campo: "variante", mensaje: "Elige una receta disponible." };
             if (!Object.hasOwn(finales, cuerpo)) throw { campo: "cuerpo", mensaje: "Elige un cuerpo disponible." };
+            if (!Object.hasOwn(intervalos, intervalo)) throw { campo: "intervalo", mensaje: "Elige un intervalo disponible." };
+            const [bloom, siguientes] = intervalos[intervalo];
 
             // Cada peso representa una fracción del total con denominador 60.
             const primero = { equilibrada: 12, acidez: 14, dulzor: 10 }[variante];
@@ -100,16 +107,21 @@
             const perfil = variante === "equilibrada" && cuerpo !== "medio"
                 ? nombresCuerpo[cuerpo]
                 : [nombres[variante], nombresCuerpo[cuerpo].toLowerCase()].filter(Boolean).join(" · ");
+            const tiempos = vertidos.map((_, i) => i === 0 ? 0 : bloom + (i - 1) * siguientes);
+            const notaIntervalo = bloom === siguientes
+                ? `${bloom} s entre los inicios de los vertidos.`
+                : `${bloom} s del bloom al segundo vertido y ${siguientes} s entre los demás inicios.`;
             const datos = {
                 revision, variante: perfil, metodo: Object.hasOwn(metodos, metodo) ? metodos[metodo] : "V60",
                 cafe: mostrar(dosis.coeficiente, dosis.escala), ratio: mostrar(proporcion.coeficiente, proporcion.escala),
-                total: mostrar(total, decimales), vertidos, acumulados, tiempos: partes.map((_, i) => i * 45),
+                total: mostrar(total, decimales), vertidos, acumulados, tiempos, notaIntervalo,
             };
             datos.molienda = sugerirMolienda(datos.ratio);
             datos.texto = [
                 `Comffee · ${datos.metodo} · ${perfil}`,
                 `Café: ${datos.cafe} g | Proporción: 1:${datos.ratio} | Agua: ${datos.total} g`,
                 `Molienda sugerida: ${datos.molienda.textura.toLowerCase()} (≈ ${datos.molienda.micras} µm)`,
+                notaIntervalo,
                 ...vertidos.map((parte, i) => {
                     const segundos = datos.tiempos[i];
                     const inicio = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;

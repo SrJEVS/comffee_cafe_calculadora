@@ -153,6 +153,42 @@ layout: null
                     
                                     <p class="field-error" id="error-cuerpo" hidden></p>
                                 </fieldset>
+                                <fieldset class="variant-group">
+                                    <legend>Tiempo entre vertidos</legend>
+
+                                    <label class="variant-option">
+                                        <input type="radio" name="intervalo" value="estandar"
+                                               aria-labelledby="name-intervalo-estandar"
+                                               aria-describedby="description-intervalo-estandar error-intervalo"
+                                               checked>
+                                        <span class="variant-copy">
+                                            <span class="variant-name" id="name-intervalo-estandar">Estándar</span>
+                                            <span class="variant-description" id="description-intervalo-estandar">45 s entre todos los vertidos.</span>
+                                        </span>
+                                    </label>
+
+                                    <label class="variant-option">
+                                        <input type="radio" name="intervalo" value="bloom-largo"
+                                               aria-labelledby="name-intervalo-largo"
+                                               aria-describedby="description-intervalo-largo error-intervalo">
+                                        <span class="variant-copy">
+                                            <span class="variant-name" id="name-intervalo-largo">Bloom largo</span>
+                                            <span class="variant-description" id="description-intervalo-largo">45 s después del bloom y 30 s entre los demás vertidos.</span>
+                                        </span>
+                                    </label>
+
+                                    <label class="variant-option">
+                                        <input type="radio" name="intervalo" value="bloom-30"
+                                               aria-labelledby="name-intervalo-30"
+                                               aria-describedby="description-intervalo-30 error-intervalo">
+                                        <span class="variant-copy">
+                                            <span class="variant-name" id="name-intervalo-30">Bloom de 30 s</span>
+                                            <span class="variant-description" id="description-intervalo-30">30 s entre todos los vertidos.</span>
+                                        </span>
+                                    </label>
+
+                                    <p class="field-error" id="error-intervalo" hidden></p>
+                                </fieldset>
                                 </details>
                                 <div class="water-preview"><span>Necesitarás</span><strong><span data-preview>—</span> g de agua</strong></div>
                                 <div class="field saved-field" data-saved-wrap hidden>
@@ -201,7 +237,7 @@ layout: null
                             <tbody data-pour-rows></tbody>
                         </table>
                     </div>
-                    <p class="scale-note">Los primeros dos vertidos suman el 40 % del agua; los siguientes, el 60 %. La guía marca 45 segundos entre inicios. Espera a que drene si tu café lo necesita.</p>
+                    <p class="scale-note">Los primeros dos vertidos suman el 40 % del agua; los siguientes, el 60 %. <span data-intervalo></span> Espera a que drene si tu café lo necesita.</p>
                     <div class="recipe-actions">
                         <button type=button data-start class="action action-primary" onclick="window.recetaUI.iniciar()">
                             <span data-start-label>Iniciar preparación</span>
